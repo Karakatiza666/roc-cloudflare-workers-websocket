@@ -1,7 +1,8 @@
 app [event!] {
 	cfws: "../src/main.roc",
-	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.6/HgUugW5V5QQbmrjdjkRhjiZ8B9D9gzpEkSwdojqJcW4p.tar.zst",
-	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.5/AKLgwxjBQN2XkE4G5sZtzrjPSxhwo6XmJRSPdWhpgVUN.tar.zst",
+	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
+	# TODO(release 0.0.4): switch to the roc-websocket 0.0.8 release URL (local checkout until it is released).
+	ws: "../../roc-websocket/src/main.roc",
 }
 
 ## Durable Objects that serve WebSockets with the platform's hibernation API,

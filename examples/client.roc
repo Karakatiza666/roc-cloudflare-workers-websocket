@@ -1,7 +1,8 @@
 app [event!] {
 	cfws: "../src/main.roc",
-	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.6/HgUugW5V5QQbmrjdjkRhjiZ8B9D9gzpEkSwdojqJcW4p.tar.zst",
-	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.5/AKLgwxjBQN2XkE4G5sZtzrjPSxhwo6XmJRSPdWhpgVUN.tar.zst",
+	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
+	# TODO(release 0.0.4): switch to the roc-websocket 0.0.8 release URL (local checkout until it is released).
+	ws: "../../roc-websocket/src/main.roc",
 }
 
 ## A Worker that connects out to a WebSocket server (`?url=ws://...`) through
@@ -29,6 +30,8 @@ fetch! = |req| {
 		["peer_close"] => show(peer_close!(url))
 		["stale"] => show(stale!(url))
 		["errors"] => errors!(url)
+		["tls"] => tls!(url)
+		["tls_default"] => tls_default!(url)
 		_ => "no route"
 	}
 	Ok(Response.from_text(200, text))
@@ -143,6 +146,48 @@ errors! = |url| {
 		Err(e) => "Err ${Str.inspect(e)}"
 	}
 	"limit ${limit} refused=${Str.inspect(refused)} ${codes}"
+}
+
+## The TLS settings of `Ws.ConnectRequest`. `url` is a plain `ws://` server.
+## On a secure URL a `trust` other than `Default` is `Unsupported`, before
+## `fetch` (the server sees no connection); `Default` and no `tls` go to
+## `fetch`, and a failure there is what the runtime gives. A plain URL ignores
+## `tls`.
+tls! : Str => Str
+tls! = |url| {
+	secure = url.replace_each("ws://", "wss://")
+	https = url.replace_each("ws://", "https://")
+	pem = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_utf8()
+	add_pem = connect!({ url: secure, tls: { trust: AddPem(pem) } }).map_ok(|_| {})
+	danger = connect!({ url: secure, tls: { trust: DangerAcceptInvalidCerts } }).map_ok(|_| {})
+	https_pem = connect!({ url: https, tls: { trust: AddPem(pem) } }).map_ok(|_| {})
+	upper = connect!({ url: secure.with_ascii_uppercased(), tls: { trust: DangerAcceptInvalidCerts } }).map_ok(|_| {})
+	plain = match connect!({ url, tls: { trust: AddPem(pem) } }) {
+		Ok(opened) =>
+			match opened.conn.send!(Text("tls")) {
+				Ok(c0) =>
+					match c0.receive!() {
+						Ok((c1, reply)) => {
+							_ = Ws.close_and_wait!(Conn.ops, c1, 1000, "")
+							Ok(reply)
+						}
+						Err(e) => Err(e)
+					}
+				Err(e) => Err(e)
+			}
+		Err(e) => Err(e)
+	}
+	default = connect!({ url: secure, tls: { trust: Default } }).map_ok(|_| {})
+	none = connect!({ url: secure }).map_ok(|_| {})
+	"add_pem=${Str.inspect(add_pem)} danger=${Str.inspect(danger)} https_pem=${Str.inspect(https_pem)} upper=${Str.inspect(upper)} plain=${Str.inspect(plain)}\ndefault=${Str.inspect(default)}\nnone=${Str.inspect(none)}"
+}
+
+## A `Default` connect to a server with a certificate that no root signed.
+## The runtime's failure stays what it is (`SocketErr`): no `TlsFailed`.
+tls_default! : Str => Str
+tls_default! = |url| {
+	r = connect!({ url: url.replace_each("ws://", "wss://"), tls: { trust: Default } }).map_ok(|_| {})
+	"default=${Str.inspect(r)}"
 }
 
 worker = Worker.new({ fetch!: fetch! })

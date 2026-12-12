@@ -13,23 +13,23 @@ both side by side.
 | Item | Value |
 | --- | --- |
 | Modules | `Conn` (a Worker's client and server sockets, pull), `Push` (Durable Object sockets, push) |
-| Depends on | roc-websocket 0.0.5 and the cloudflare-workers platform 0.0.6 (by their release URLs) |
-| Compiler | Roc nightly-2026-11-03-34bd006 (`.roc-version`, which CI installs) |
+| Depends on | roc-websocket 0.0.8 and the cloudflare-workers platform 0.0.12 (by their release URLs; on this branch roc-websocket is the local path `../../roc-websocket/src/main.roc` until 0.0.8 is released) |
+| Compiler | Roc nightly-2026-11-30-67e986d (`.roc-version`, which CI installs) |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
 
 ## Use
 
 The package names the platform, so the app names the same one: the cloudflare-workers platform
-0.0.6 and roc-websocket 0.0.5. It needs Roc nightly-2026-11-03-34bd006, and the Worker's
+0.0.12 and roc-websocket 0.0.8. It needs Roc nightly-2026-11-30-67e986d, and the Worker's
 Wrangler config needs the compatibility flag `enable_request_signal`
 (`compatibility_flags = ["enable_request_signal"]`).
 
 ```roc
 app [event!] {
-	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.6/HgUugW5V5QQbmrjdjkRhjiZ8B9D9gzpEkSwdojqJcW4p.tar.zst",
-	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.5/AKLgwxjBQN2XkE4G5sZtzrjPSxhwo6XmJRSPdWhpgVUN.tar.zst",
-	cfws: "https://github.com/Karakatiza666/roc-cloudflare-workers-websocket/releases/download/0.0.3/FTAaUpFV8tZKVVbLUaB4SdMKykJNsC9q6MtXRwwqKTJi.tar.zst",
+	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
+	ws: "<the release URL of roc-websocket 0.0.8>",
+	cfws: "<the release URL of this package, 0.0.4>",
 }
 
 import ws.Ws
@@ -58,7 +58,7 @@ Each call returns the updated connection: keep using the newest one.
 | `Conn.connect` | `Ws.Connect(Conn, Conn.Errors, {})` |
 | `Conn.accept` | `Ws.Accept(Request, Response, Conn, Conn.Errors, {})` |
 | `Conn.of`, `conn.socket()` | `WebSocket -> Conn`, `Conn -> WebSocket`: to and from the platform's socket |
-| `Conn.Errors` | `[InvalidClose(Str), SocketErr(Io.Thrown), Refused(Str), NotUpgrade(Str)]` |
+| `Conn.Errors` | `[InvalidClose(Str), SocketErr(Io.Thrown), Refused(Str), Unsupported(Str), NotUpgrade(Str)]` |
 | `Conn.upgrade` | `Request -> Ws.Upgrade`: the resource, `Host`, offered subprotocols and headers of the request |
 | `Conn.refusal_response` | `Ws.Refusal -> Response`: a refusal as the Worker's response (plain-text body) |
 | `Conn.Error` | `Ws.Error(Conn.Errors)`: `[Closed(Ws.Closure), Closing, ..Conn.Errors]` |
@@ -131,7 +131,7 @@ and `Push.persist` on one socket exclude each other.
 | `receive!` | `ws.receive!()` |
 | `close!` | `ws.close!(code, reason)`; `BadCode`, `TooLarge` → `InvalidClose(Str)`; on a closing or closed socket as `send!` |
 | `receive_within!(c, ms)` | `ws.receive().timeout(ms).run!()`; `Infra(TimedOut)` → `Ok(TimedOut)` (the message stays queued) |
-| `Connect.connect!` | `WebSocket.connect_with!(url, { protocols, headers })`; not 101 → `Refused(Str)`; `extensions: Reported(...)` from the 101 response |
+| `Connect.connect!` | `WebSocket.connect_with!(url, { protocols, headers })`; not 101 → `Refused(Str)`; `extensions: Reported(...)` from the 101 response; `tls.trust` other than `Default` on a secure URL → `Unsupported(Str)` before `fetch`; a failed TLS connect is the runtime's `SocketErr` |
 | `Accept.accept!` | `WebSocket.accept_with!(req, { protocols })`; `response` is the 101; `extensions: NotReported` |
 | `Push.send!` / `close!` | `Object.Socket.send!` / `close!`; a closed socket is `Closing` (Workers gives the closure to `web_socket_close!`) |
 | `Handlers.on_open!` | `Push.opened!` after `Object.Self.accept!`/`accept_with!` |
@@ -154,6 +154,26 @@ and `Push.persist` on one socket exclude each other.
 | `Buffered` | no | no | workerd has no `bufferedAmount` |
 | `Topics` | no | no | Workers tags are fixed at accept; there is no subscribe |
 
+## TLS (`wss://`)
+
+The runtime does the TLS of `wss://` (and of the `https://` form) in `fetch`, with its own
+certificate roots. `Ws.ConnectRequest.tls` has one setting that a Worker can take:
+
+| `tls.trust` | On `wss://` or `https://` | On `ws://` or `http://` |
+| --- | --- | --- |
+| omitted, or `tls` omitted | the runtime's roots | nothing to apply |
+| `Default` | the runtime's roots | ignored |
+| `AddPem(bytes)` | `Err(Unsupported(Str))`, nothing is sent | ignored |
+| `DangerAcceptInvalidCerts` | `Err(Unsupported(Str))`, nothing is sent | ignored |
+
+| Rule | Detail |
+| --- | --- |
+| No fallback | The adapter never changes `AddPem` or `DangerAcceptInvalidCerts` to `Default` in silence. The app gets `Unsupported` and knows. |
+| The URL scheme | `wss://` and `https://`, in any letter case, are secure URLs. |
+| TLS failures | The runtime does not say why a TLS connect failed (a certificate that no root signed, a wrong name, a server with no TLS). It gives the throw of `fetch` as `SocketErr(Io.Thrown)`, and a non-101 answer as `Refused`. The adapter does not give `TlsFailed` or `BadPem`; do not match on them here. |
+| `BadUrl` | The adapter takes `ws://`, `wss://`, `http://` and `https://` and does not check the URL itself. A bad URL is the throw of `fetch` (`SocketErr`), not `BadUrl`. |
+| Server side | The runtime ends TLS before `fetch!`. There is nothing to set. |
+
 ## Limits
 
 - `max_message` of `Ws.ConnectRequest` and `Ws.AcceptOptions` is checked as each message arrives:
@@ -173,11 +193,11 @@ and `Push.persist` on one socket exclude each other.
 
 ```sh
 ROC=/path/to/roc scripts/all_tests.sh   # fmt, check, roc test, build the examples to wasm32, run them in Miniflare
-ROC=/path/to/roc scripts/bundle.sh 0.0.3      # dist/<hash>.tar.zst and its release URL
+ROC=/path/to/roc scripts/bundle.sh 0.0.4      # dist/<hash>.tar.zst and its release URL
 ROC=/path/to/roc scripts/test_bundle.sh       # the examples against dist/*.tar.zst (or a release URL), in Miniflare
 ```
 
-The Miniflare runs need Node (26) and a global wrangler (`npm install -g wrangler`), whose
+The unit checks (`expect`s of `src/Internal/Convert.roc`) cover the secure-URL test and the `tls` rule. The Miniflare runs need Node (26) and a global wrangler (`npm install -g wrangler`), whose
 Miniflare `tests/run.mjs` loads (`MINIFLARE` names another). `tests/run.mjs` loads an example's
 wasm with the platform's JS shim in Miniflare, as the platform's conformance runner does, and
 runs `tests/checks-<example>.mjs` with Node WebSocket clients and a Node `ws` server. The shim is
@@ -187,7 +207,7 @@ names another directory with a `js/`, such as a cloudflare-workers checkout.
 
 | Example | Checks |
 | --- | --- |
-| `examples/client.roc` | `Conn.connect`: subprotocol, header, extensions, text, bytes, `receive_within!`, `Closing` before the peer answers, 30 clean closes right after a message exchange, the peer's closure from `receive!`, `send!` and `close!`, a stale value, `InvalidClose`, `max_message` (1009), `Refused` |
+| `examples/client.roc` | `Conn.connect`: subprotocol, header, extensions, text, bytes, `receive_within!`, `Closing` before the peer answers, 30 clean closes right after a message exchange, the peer's closure from `receive!`, `send!` and `close!`, a stale value, `InvalidClose`, `max_message` (1009), `Refused`; `tls`: `AddPem` and `DangerAcceptInvalidCerts` on `wss://` and `https://` give `Unsupported` with no connection at the server, `ws://` ignores them, `Default` goes to `fetch`, a server with a self-signed certificate fails in the runtime as `SocketErr` (no `TlsFailed`; the check needs `openssl`) |
 | `examples/server.roc` | `Conn.accept`: 426 / `NotUpgrade`, subprotocol (the server's order), `NotReported` extensions, the generic `Chat` handlers over `Ws.drive!` (state, bytes, closes by `Peer` and `Us`), `receive_within!` ticks, refusals by path and by offered subprotocols before accept, `max_message` (1009), a burst of 100 messages and the Close (every reply, then `on_close!`) |
 | `examples/room.roc` | `Push` in the app's own classes: the same `Chat` handlers (also a burst of 100 messages and the Close: every reply, then `on_close!`), state per connection across events, the platform's tags and subprotocol, `Closing` after `close!`, `AutoResponse`, `Persist` and its limit |
 
@@ -203,10 +223,27 @@ URL.
   function (an `Object.class` field). With nightly-2026-11-03-34bd006 `examples/room.roc` crashed
   in every build on Linux x86_64 while its `Room` class had `Push.opened!(...)?` in its `fetch!`
   lambda; it matches the result instead. The same bug made the 11-01 build crash in some runs on
-  x86_64 and in every run on macOS and Linux arm64. CI covers Linux x86_64 only.
+  x86_64 and in every run on macOS and Linux arm64. CI covers Linux x86_64 only. The three examples build and run with
+  nightly-2026-11-30-67e986d on Linux x86_64 (the `Room` class still matches the result).
   Upstream: [roc-lang/roc#12771](https://github.com/roc-lang/roc/issues/12771)
 
 ## Changes
+
+### 0.0.4
+
+Moves to roc-websocket 0.0.8 (TLS for `wss://`), the cloudflare-workers platform 0.0.12 and Roc
+nightly-2026-11-30-67e986d. roc-websocket 0.0.8 needs a nightly from 2026-11-15, and the platform 0.0.6 does not
+build with it; 0.0.12 needs nightly-2026-11-30-67e986d. The code of `Conn` and `Push` needed no change for
+the platform. Only local names `socket` became `sock`, because the compiler now refuses a name that a module
+also defines.
+
+| Change | Detail |
+| --- | --- |
+| Breaking: `Conn.Errors` | Adds `Unsupported(Str)`. `connect!` gives it for a `tls.trust` other than `Default` on a secure URL (`wss://` or `https://`), before `fetch`. A plain URL ignores `tls`. |
+| `Ws.ConnectRequest.tls` | Accepted. Only `Default` (or omitted) is applied; the other `Ws.Trust` tags are `Unsupported`, never `Default` in silence. |
+| TLS failures | Not changed: the runtime's throw stays `SocketErr(Io.Thrown)`. No `TlsFailed` and no `BadPem`. |
+| `BadUrl` | Not given (the adapter takes `http(s)://` too). A bad URL stays a throw of `fetch`. |
+| Tests | `examples/client.roc` route `/tls` and `/tls_default`; `expect`s for `Convert.is_secure` and `Convert.tls_unsupported`. |
 
 ### 0.0.3
 

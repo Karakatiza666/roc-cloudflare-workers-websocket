@@ -4,6 +4,8 @@ package
 		Push,
 	]
 	{
-		pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.6/HgUugW5V5QQbmrjdjkRhjiZ8B9D9gzpEkSwdojqJcW4p.tar.zst",
-		ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.5/AKLgwxjBQN2XkE4G5sZtzrjPSxhwo6XmJRSPdWhpgVUN.tar.zst",
+		pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
+		# TODO(release 0.0.4): roc-websocket 0.0.8 is not released. This is its local checkout (branch tls-0.0.8).
+		# Switch to the 0.0.8 release URL (as the line above did for 0.0.5) before the tag, in src/main.roc and examples/*.roc.
+		ws: "../../roc-websocket/src/main.roc",
 	}

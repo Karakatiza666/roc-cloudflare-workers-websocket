@@ -27,8 +27,12 @@ Conn :: { socket : WebSocket, closing : Bool, max_message : [Limit(U64), NoLimit
 	## - `SocketErr(Io.Thrown)`: another throw of the runtime's `send`, or of
 	##   `fetch` while connecting.
 	## - `Refused(Str)`: the server did not answer the upgrade with 101.
+	## - `Unsupported(Str)`: `connect!` got a `tls.trust` other than `Default`
+	##   for a secure URL (`wss://` or `https://`). Nothing was sent: the
+	##   runtime's `fetch` has no setting for the certificate roots, and the
+	##   adapter does not fall back to `Default`.
 	## - `NotUpgrade(Str)`: `accept!` got a request with no `Upgrade: websocket`.
-	Errors : [InvalidClose(Str), SocketErr(Io.Thrown), Refused(Str), NotUpgrade(Str)]
+	Errors : [InvalidClose(Str), SocketErr(Io.Thrown), Refused(Str), Unsupported(Str), NotUpgrade(Str)]
 
 	## Every error of a connection.
 	Error : Ws.Error(Conn.Errors)
@@ -37,7 +41,7 @@ Conn :: { socket : WebSocket, closing : Bool, max_message : [Limit(U64), NoLimit
 	## (for example from `WebSocket.accept_with!` with a `max_queued_bytes`),
 	## with no `max_message`.
 	of : WebSocket -> Conn
-	of = |socket| { socket, closing: Bool.False, max_message: NoLimit }
+	of = |sock| { socket: sock, closing: Bool.False, max_message: NoLimit }
 
 	## The upgrade request as `Ws.Upgrade`, from the platform's `Request`: the
 	## resource (path and query), `Host`, the subprotocols offered in order
@@ -130,7 +134,10 @@ Conn :: { socket : WebSocket, closing : Bool, max_message : [Limit(U64), NoLimit
 	## `http(s)://` form) with its `protocols` and `headers`. The extensions
 	## are the server's `Sec-WebSocket-Extensions`. With no `max_message`
 	## there is no limit on one message (the platform bounds the bytes queued
-	## for `receive!`, 4 MiB).
+	## for `receive!`, 4 MiB). On a secure URL the runtime does the TLS with
+	## its own certificate roots, so a `tls.trust` other than `Default` is
+	## `Unsupported` and nothing is sent; a plain URL ignores `tls`. A TLS
+	## failure is what the runtime gives (`SocketErr`), not `TlsFailed`.
 	connect : Ws.Connect(Conn, Conn.Errors, {})
 	connect = { connect!: connect! }
 
@@ -147,10 +154,16 @@ Conn :: { socket : WebSocket, closing : Bool, max_message : [Limit(U64), NoLimit
 }
 
 connect! : Ws.ConnectRequest => Try(Ws.Opened(Conn), Conn.Error)
-connect! = |request| {
+connect! = |request| match Convert.tls_unsupported(request) {
+	Err(why) => Err(Unsupported(why))
+	Ok({}) => open!(request)
+}
+
+open! : Ws.ConnectRequest => Try(Ws.Opened(Conn), Conn.Error)
+open! = |request| {
 	headers = (request.?headers ?? []).map(|(name, value)| { name, value })
 	match WebSocket.connect_with!(request.url, { headers, protocols: request.?protocols ?? [] }) {
-		Ok(socket) => Ok({ conn: limited(socket, request.?max_message), protocol: socket.protocol(), extensions: extensions(socket) })
+		Ok(sock) => Ok({ conn: limited(sock, request.?max_message), protocol: sock.protocol(), extensions: extensions(sock) })
 		Err(NotUpgrade) => Err(Refused("the server did not answer the upgrade with 101"))
 		Err(Infra(SocketErr(t))) => Err(SocketErr(t))
 	}
@@ -159,16 +172,16 @@ connect! = |request| {
 accept! : Request, Ws.AcceptOptions => Try({ response : Response, opened : Ws.Opened(Conn) }, Conn.Error)
 accept! = |req, options| {
 	match WebSocket.accept_with!(req, { protocols: options.?protocols ?? [] }) {
-		Ok({ socket, response }) => Ok({ response, opened: { conn: limited(socket, options.?max_message), protocol: socket.protocol(), extensions: extensions(socket) } })
+		Ok({ socket: sock, response }) => Ok({ response, opened: { conn: limited(sock, options.?max_message), protocol: sock.protocol(), extensions: extensions(sock) } })
 		Err(NotUpgrade) => Err(NotUpgrade("the request has no Upgrade: websocket"))
 	}
 }
 
 ## The connection with the `max_message` of a request or of accept options.
 limited : WebSocket, Try(U64, [MissingField]) -> Conn
-limited = |socket, max| match max {
-	Ok(n) => { ..Conn.of(socket), max_message: Limit(n) }
-	Err(MissingField) => Conn.of(socket)
+limited = |sock, max| match max {
+	Ok(n) => { ..Conn.of(sock), max_message: Limit(n) }
+	Err(MissingField) => Conn.of(sock)
 }
 
 ## A message within `max_message`. A larger one fails the connection as the
@@ -194,7 +207,7 @@ ended! = |conn| match conn.socket.closed!() {
 
 ## The platform's extensions of a socket in roc-websocket's form.
 extensions : WebSocket -> [Reported(List(Str)), NotReported]
-extensions = |socket| match socket.extensions() {
+extensions = |sock| match sock.extensions() {
 	Ok(list) => Reported(list)
 	Err(NotReported) => NotReported
 }
