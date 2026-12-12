@@ -13,7 +13,7 @@ both side by side.
 | Item | Value |
 | --- | --- |
 | Modules | `Conn` (a Worker's client and server sockets, pull), `Push` (Durable Object sockets, push) |
-| Depends on | roc-websocket 0.0.8 and the cloudflare-workers platform 0.0.12 (by their release URLs; on this branch roc-websocket is the local path `../../roc-websocket/src/main.roc` until 0.0.8 is released) |
+| Depends on | roc-websocket 0.0.8 and the cloudflare-workers platform 0.0.12 (by their release URLs) |
 | Compiler | Roc nightly-2026-11-30-67e986d (`.roc-version`, which CI installs) |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -28,8 +28,8 @@ Wrangler config needs the compatibility flag `enable_request_signal`
 ```roc
 app [event!] {
 	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
-	ws: "<the release URL of roc-websocket 0.0.8>",
-	cfws: "<the release URL of this package, 0.0.4>",
+	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.8/7c51Mq2B72T3iDhMbEXPgEso3r7AG2XRwLRm6CqDwqWq.tar.zst",
+	cfws: "https://github.com/Karakatiza666/roc-cloudflare-workers-websocket/releases/download/0.0.4/3dR7fTjw4BNh84sMpWXDRUeQsEuwGUYa8RcyB3koNMz.tar.zst",
 }
 
 import ws.Ws

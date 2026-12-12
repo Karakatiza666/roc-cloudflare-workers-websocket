@@ -1,8 +1,7 @@
 app [event!] {
 	cfws: "../src/main.roc",
 	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
-	# TODO(release 0.0.4): switch to the roc-websocket 0.0.8 release URL (local checkout until it is released).
-	ws: "../../roc-websocket/src/main.roc",
+	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.8/7c51Mq2B72T3iDhMbEXPgEso3r7AG2XRwLRm6CqDwqWq.tar.zst",
 }
 
 ## A Worker that connects out to a WebSocket server (`?url=ws://...`) through
