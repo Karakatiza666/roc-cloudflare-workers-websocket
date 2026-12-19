@@ -13,23 +13,23 @@ both side by side.
 | Item | Value |
 | --- | --- |
 | Modules | `Conn` (a Worker's client and server sockets, pull), `Push` (Durable Object sockets, push) |
-| Depends on | roc-websocket 0.0.8 and the cloudflare-workers platform 0.0.12 (by their release URLs) |
-| Compiler | Roc nightly-2026-11-30-67e986d (`.roc-version`, which CI installs) |
+| Depends on | roc-websocket 0.0.9 and the cloudflare-workers platform 0.0.13 (by their release URLs) |
+| Compiler | Roc nightly-2026-12-18-7727458 (`.roc-version`, which CI installs) |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
 
 ## Use
 
 The package names the platform, so the app names the same one: the cloudflare-workers platform
-0.0.12 and roc-websocket 0.0.8. It needs Roc nightly-2026-11-30-67e986d, and the Worker's
+0.0.13 and roc-websocket 0.0.9. It is built and tested with Roc nightly-2026-12-18-7727458, and the Worker's
 Wrangler config needs the compatibility flag `enable_request_signal`
 (`compatibility_flags = ["enable_request_signal"]`).
 
 ```roc
 app [event!] {
-	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.12/DPWcTDdBdS1dqpjHiMJnu1GkneuUJDpiBBuLVTQQCurq.tar.zst",
-	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.8/7c51Mq2B72T3iDhMbEXPgEso3r7AG2XRwLRm6CqDwqWq.tar.zst",
-	cfws: "https://github.com/Karakatiza666/roc-cloudflare-workers-websocket/releases/download/0.0.4/3dR7fTjw4BNh84sMpWXDRUeQsEuwGUYa8RcyB3koNMz.tar.zst",
+	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.13/Azj1xPoWJ9diRSuaPwhchcx1M1sHxtnbaH8M1CYam3NV.tar.zst",
+	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.9/6x7K92Jb2rHE9oVei1DSqTwfjNm9UBwzF2ewEkpBKH62.tar.zst",
+	cfws: "https://github.com/Karakatiza666/roc-cloudflare-workers-websocket/releases/download/0.0.5/EQqWPfqd9UaaCZNVySAtTQVqKAkuh81EGXQrroFFJVmX.tar.zst",
 }
 
 import ws.Ws
@@ -193,7 +193,7 @@ certificate roots. `Ws.ConnectRequest.tls` has one setting that a Worker can tak
 
 ```sh
 ROC=/path/to/roc scripts/all_tests.sh   # fmt, check, roc test, build the examples to wasm32, run them in Miniflare
-ROC=/path/to/roc scripts/bundle.sh 0.0.4      # dist/<hash>.tar.zst and its release URL
+ROC=/path/to/roc scripts/bundle.sh 0.0.5      # dist/<hash>.tar.zst and its release URL
 ROC=/path/to/roc scripts/test_bundle.sh       # the examples against dist/*.tar.zst (or a release URL), in Miniflare
 ```
 
@@ -224,10 +224,20 @@ URL.
   in every build on Linux x86_64 while its `Room` class had `Push.opened!(...)?` in its `fetch!`
   lambda; it matches the result instead. The same bug made the 11-01 build crash in some runs on
   x86_64 and in every run on macOS and Linux arm64. CI covers Linux x86_64 only. The three examples build and run with
-  nightly-2026-11-30-67e986d on Linux x86_64 (the `Room` class still matches the result).
+  nightly-2026-12-18-7727458 on Linux x86_64 (the `Room` class still matches the result).
   Upstream: [roc-lang/roc#12771](https://github.com/roc-lang/roc/issues/12771)
 
 ## Changes
+
+### 0.0.5
+
+Moves to the cloudflare-workers platform 0.0.13, roc-websocket 0.0.9 and Roc nightly-2026-12-18-7727458. The API and
+the behavior of `Conn` and `Push` do not change.
+
+| Change | Detail |
+| --- | --- |
+| Platform 0.0.13, roc-websocket 0.0.9 | The package names both, so an app names the same versions: move the `pf:` and `ws:` URLs of the app too. |
+| Warnings | From nightly 2026-12-13 the compiler warns "duplicate definition" for local names in the platform 0.0.12, roc-cbor 0.6.0 and roc-websocket 0.0.8, and `roc build` exits with 2. With the new versions there are 0 warnings. |
 
 ### 0.0.4
 
