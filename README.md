@@ -193,7 +193,7 @@ certificate roots. `Ws.ConnectRequest.tls` has one setting that a Worker can tak
 
 ```sh
 ROC=/path/to/roc scripts/all_tests.sh   # fmt, check, roc test, build the examples to wasm32, run them in Miniflare
-ROC=/path/to/roc scripts/bundle.sh 0.0.5      # dist/<hash>.tar.zst and its release URL
+ROC=/path/to/roc scripts/bundle.sh 0.0.6      # dist/<hash>.tar.zst and its release URL
 ROC=/path/to/roc scripts/test_bundle.sh       # the examples against dist/*.tar.zst (or a release URL), in Miniflare
 ```
 
@@ -228,6 +228,12 @@ URL.
   Upstream: [roc-lang/roc#12771](https://github.com/roc-lang/roc/issues/12771)
 
 ## Changes
+
+### 0.0.6
+
+No API changes. Adds `src/package.toml`: the package's description, tags and licence for the Talon registry.
+`scripts/bundle.sh` puts it in the bundle next to `main.roc`. The dependencies are those of 0.0.5: roc-websocket
+0.0.9, the cloudflare-workers platform 0.0.13 and Roc nightly-2026-12-18-7727458.
 
 ### 0.0.5
 

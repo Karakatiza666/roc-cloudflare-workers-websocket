@@ -1,0 +1,3 @@
+description = "roc-websocket's shared WebSocket features over Worker and Durable Object sockets of the cloudflare-workers platform 0.0.13"
+tags = ["websocket", "cloudflare-workers", "cloudflare", "durable-objects", "serverless", "network"]
+license = "UPL-1.0"
