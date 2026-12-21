@@ -29,7 +29,7 @@ Wrangler config needs the compatibility flag `enable_request_signal`
 app [event!] {
 	pf: platform "https://github.com/Karakatiza666/roc-cloudflare-workers/releases/download/0.0.13/Azj1xPoWJ9diRSuaPwhchcx1M1sHxtnbaH8M1CYam3NV.tar.zst",
 	ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.9/6x7K92Jb2rHE9oVei1DSqTwfjNm9UBwzF2ewEkpBKH62.tar.zst",
-	cfws: "https://github.com/Karakatiza666/roc-cloudflare-workers-websocket/releases/download/0.0.5/EQqWPfqd9UaaCZNVySAtTQVqKAkuh81EGXQrroFFJVmX.tar.zst",
+	cfws: "https://github.com/Karakatiza666/roc-cloudflare-workers-websocket/releases/download/0.0.6/CSrgmPyKrtAVbFCLM9FLYdrymu8ZCHRhD4dXtNYftw1U.tar.zst",
 }
 
 import ws.Ws
